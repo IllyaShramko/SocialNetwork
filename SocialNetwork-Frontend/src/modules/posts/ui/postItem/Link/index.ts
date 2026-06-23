@@ -1,0 +1,1 @@
+export { PostLink } from "./Link"

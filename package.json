@@ -1,0 +1,13 @@
+{
+  "name": "self-work-social-network",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "pull": "cd SocialNetwork-Backend && git pull && cd ../SocialNetwork-Frontend && git pull",
+    "start:backend": "cd SocialNetwork-Backend && npm install && npm run start",
+    "start:frontend": "cd SocialNetwork-Frontend && npm install && npm run start"
+  },
+  "author": "",
+  "license": "ISC"
+}

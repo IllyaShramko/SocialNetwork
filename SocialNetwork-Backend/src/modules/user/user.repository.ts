@@ -1,0 +1,297 @@
+import { PRISMA_CLIENT as Client } from "@config/client";
+import type { UserRepository as RepoContract } from "./types/user.contracts";
+import {
+	ConflictError,
+	InternalServerError,
+	NotFoundError,
+} from "@errors/app.errors";
+import { PrismaClientKnownRequestError } from "../../generated/prisma/runtime/client";
+import { PrismaErrorCodes } from "@app-types/error-codes";
+
+export const UserRepository: RepoContract = {
+	async findByEmail(email) {
+		const user = await Client.user.findUnique({
+			where: { email: email },
+			include: {
+				profile: true,
+			},
+			omit: {
+				password: true,
+			},
+		});
+		return user;
+	},
+	async findByIdWithPassword(id) {
+		try {
+			const user = await Client.user.findUniqueOrThrow({
+				where: { id: id },
+			});
+			return user;
+		} catch (error) {
+			if (error instanceof PrismaClientKnownRequestError) {
+				switch (error.code) {
+					case PrismaErrorCodes.NOT_EXIST:
+						throw new NotFoundError("User with id " + id);
+					default:
+						throw new InternalServerError();
+				}
+			}
+			if (error instanceof Error) {
+				throw new InternalServerError(error.message);
+			}
+			throw new InternalServerError();
+		}
+	},
+	async findById(id) {
+		try {
+			const user = await Client.user.findUniqueOrThrow({
+				where: { id: id },
+				omit: {
+					password: true,
+				},
+				include: {
+					profile: true,
+				},
+			});
+			return user;
+		} catch (error) {
+			if (error instanceof PrismaClientKnownRequestError) {
+				switch (error.code) {
+					case PrismaErrorCodes.NOT_EXIST:
+						throw new NotFoundError("User with id " + id);
+					default:
+						throw new InternalServerError();
+				}
+			}
+			if (error instanceof Error) {
+				throw new InternalServerError(error.message);
+			}
+			throw new InternalServerError();
+		}
+	},
+	async findProfileByUserId(userId) {
+		try {
+			const profile = await Client.profile.findUniqueOrThrow({
+				where: { userId },
+			});
+			return profile;
+		} catch (error) {
+			if (error instanceof PrismaClientKnownRequestError) {
+				switch (error.code) {
+					case PrismaErrorCodes.NOT_EXIST:
+						throw new NotFoundError("User with id " + userId);
+					default:
+						throw new InternalServerError();
+				}
+			}
+			if (error instanceof Error) {
+				throw new InternalServerError(error.message);
+			}
+			throw new InternalServerError();
+		}
+	},
+	async searchUsers(query, currentUserId) {
+		try {
+			return await Client.user.findMany({
+				where: {
+					id: {
+						not: currentUserId,
+					},
+					isActive: true,
+					OR: [
+						{
+							username: {
+								contains: query,
+								mode: "insensitive",
+							},
+						},
+						{
+							firstName: {
+								contains: query,
+								mode: "insensitive",
+							},
+						},
+						{
+							lastName: {
+								contains: query,
+								mode: "insensitive",
+							},
+						},
+						{
+							email: {
+								contains: query,
+								mode: "insensitive",
+							},
+						},
+						{
+							profile: {
+								pseudonym: {
+									contains: query,
+									mode: "insensitive",
+								},
+							},
+						},
+					],
+				},
+				take: 20,
+				orderBy: {
+					id: "desc",
+				},
+				omit: {
+					password: true,
+				},
+				include: {
+					profile: true,
+				},
+			});
+		} catch (error) {
+			if (error instanceof Error) {
+				throw new InternalServerError(error.message);
+			}
+			throw new InternalServerError();
+		}
+	},
+	async create(data) {
+		try {
+			const user = await Client.user.create({
+				data: {
+					...data,
+					firstName: "",
+					lastName: "",
+					isSuperuser: false,
+					isStaff: false,
+					isActive: true,
+					dateJoined: new Date(),
+					profile: {
+						create: {
+							is_text_signature: false,
+							is_image_signature: false,
+							albums: {
+								create: {
+									name: "default_album",
+									theme: "default_album",
+									isShown: false,
+									isDefault: false,
+									createdAt: new Date(),
+								},
+							},
+						},
+					},
+				},
+				omit: {
+					password: true,
+				},
+				include: {
+					profile: true,
+				},
+			});
+			return user;
+		} catch (error) {
+			if (error instanceof PrismaClientKnownRequestError) {
+				switch (error.code) {
+					case PrismaErrorCodes.UNIQUE:
+						const target = error.meta?.target || "data";
+						throw new ConflictError(
+							`User with this ${target} already exists`,
+						);
+					default:
+						throw new InternalServerError();
+				}
+			}
+			if (error instanceof Error) {
+				throw new InternalServerError(error.message);
+			}
+			throw new InternalServerError();
+		}
+	},
+	async updateProfile(id, data) {
+		try {
+			const updatedUser = await Client.user.update({
+				where: { id },
+				data: {
+					profile: {
+						update: data,
+					},
+				},
+				include: {
+					profile: true,
+				},
+			});
+			return updatedUser;
+		} catch (error) {
+			if (error instanceof PrismaClientKnownRequestError) {
+				switch (error.code) {
+					case PrismaErrorCodes.NOT_EXIST:
+						throw new NotFoundError("User with id " + id);
+					default:
+						throw new InternalServerError();
+				}
+			}
+			if (error instanceof Error) {
+				throw new InternalServerError(error.message);
+			}
+			throw new InternalServerError();
+		}
+	},
+	async updateUser(id, data) {
+		try {
+			const updatedUser = await Client.user.update({
+				where: { id },
+				data,
+				omit: {
+					password: true,
+				},
+				include: {
+					profile: true,
+				},
+			});
+			return updatedUser;
+		} catch (error) {
+			if (error instanceof PrismaClientKnownRequestError) {
+				switch (error.code) {
+					case PrismaErrorCodes.NOT_EXIST:
+						throw new NotFoundError("User with id " + id);
+					default:
+						throw new InternalServerError();
+				}
+			}
+			if (error instanceof Error) {
+				throw new InternalServerError(error.message);
+			}
+			throw new InternalServerError();
+		}
+	},
+	async getFullProfileById(id) {
+		try {
+			const profile = await Client.profile.findUniqueOrThrow({
+				where: { id },
+				include: {
+					user: {
+						omit: {
+							password: true,
+						},
+					},
+					albums: {
+						include: {
+							images: true,
+						},
+					},
+				},
+			});
+			return profile;
+		} catch (error) {
+			if (error instanceof PrismaClientKnownRequestError) {
+				switch (error.code) {
+					case PrismaErrorCodes.NOT_EXIST:
+						throw new NotFoundError("Profie with id " + id);
+					default:
+						throw new InternalServerError();
+				}
+			}
+			if (error instanceof Error) {
+				throw new InternalServerError(error.message);
+			}
+			throw new InternalServerError();
+		}
+	},
+};
